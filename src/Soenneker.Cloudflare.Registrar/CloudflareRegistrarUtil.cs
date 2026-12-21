@@ -1,5 +1,5 @@
-using Soenneker.Cloudflare.Registrar.Abstract;
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Kiota.Abstractions;
@@ -7,6 +7,7 @@ using Soenneker.Cloudflare.OpenApiClient.Accounts.Item.Registrar;
 using Soenneker.Cloudflare.OpenApiClient.Accounts.Item.Registrar.DomainSearch;
 using Soenneker.Cloudflare.OpenApiClient.Accounts.Item.Registrar.Registrations;
 using Soenneker.Cloudflare.OpenApiClient.Models;
+using Soenneker.Cloudflare.Registrar.Abstract;
 using Soenneker.Cloudflare.Utils.Client.Abstract;
 using Soenneker.Extensions.Task;
 using Soenneker.Extensions.ValueTask;
@@ -25,9 +26,9 @@ public sealed class CloudflareRegistrarUtil : ICloudflareRegistrarUtil
 
     public async ValueTask<RegistrarRequestBuilder> Get(string accountId, CancellationToken cancellationToken = default)
     {
-        var client = await _cloudflareClientUtil.Get(cancellationToken).NoSync();
+        IRequestAdapter adapter = await _cloudflareClientUtil.GetRequestAdapter(cancellationToken).NoSync();
 
-        return client.Accounts[accountId].Registrar;
+        return BuildRegistrar(adapter, accountId);
     }
 
     public async ValueTask<RegistrarDomainSearchResponse?> SearchDomains(string accountId,
@@ -106,5 +107,11 @@ public sealed class CloudflareRegistrarUtil : ICloudflareRegistrarUtil
 
         return await registrar.Registrations[domainName].UpdateStatus.GetAsync(requestConfiguration, cancellationToken)
                               .NoSync();
+    }
+
+    internal static RegistrarRequestBuilder BuildRegistrar(IRequestAdapter adapter, string accountId)
+    {
+        string baseUrl = adapter.BaseUrl ?? throw new InvalidOperationException("The Cloudflare request adapter has no base URL.");
+        return new RegistrarRequestBuilder(new Dictionary<string, object> { ["baseurl"] = baseUrl, ["accountId"] = accountId }, adapter);
     }
 }
